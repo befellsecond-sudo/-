@@ -1,8 +1,8 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { createTicket } from '../api/tickets.js'
-import { inspectionTypes } from '../inspectionTypes.js'
+import { createTicket, getInspectionTypes } from '../api/tickets.js'
+import { redirectOnExpiredSession } from '../session.js'
 import { items } from '../ticketsStore.js'
 
 const router = useRouter()
@@ -13,16 +13,31 @@ const form = ref(emptyForm())
 const errors = ref({})
 const submitError = ref('')
 const isSubmitting = ref(false)
+const inspectionTypes = ref([])
+const typesLoading = ref(true)
+const typesError = ref('')
 let active = true
 
-onMounted(() => titleField.value?.focus())
+onMounted(async () => {
+  titleField.value?.focus()
+  try {
+    const types = await getInspectionTypes()
+    if (active) inspectionTypes.value = types
+  } catch (error) {
+    if (active && !redirectOnExpiredSession(error, router)) {
+      typesError.value = 'Не удалось загрузить виды осмотра. ' + error.message
+    }
+  } finally {
+    typesLoading.value = false
+  }
+})
 
 onUnmounted(() => {
   active = false
 })
 
 async function onCreate() {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || typesLoading.value || inspectionTypes.value.length === 0) return
 
   submitError.value = ''
 
@@ -37,7 +52,7 @@ async function onCreate() {
   if (
     !Number.isInteger(inspectionTypeId) ||
     inspectionTypeId <= 0 ||
-    !inspectionTypes.some((type) => type.id === inspectionTypeId)
+    !inspectionTypes.value.some((type) => type.id === inspectionTypeId)
   ) {
     fieldErrors.inspectionTypeId = 'Выберите вид осмотра из списка.'
   }
@@ -52,11 +67,12 @@ async function onCreate() {
   isSubmitting.value = true
   try {
     const ticket = await createTicket({ title, inspectionTypeId, description })
+    if (!active) return
     items.value = [...items.value.filter((item) => item.id !== ticket.id), ticket]
     form.value = emptyForm()
-    if (active) await router.push('/')
+    await router.push('/')
   } catch (error) {
-    submitError.value = error.message
+    if (active && !redirectOnExpiredSession(error, router)) submitError.value = error.message
   } finally {
     isSubmitting.value = false
   }
@@ -98,6 +114,7 @@ async function onCreate() {
           id="inspectionTypeId"
           v-model.number="form.inspectionTypeId"
           name="inspectionTypeId"
+          :disabled="typesLoading || inspectionTypes.length === 0"
           required
           :aria-invalid="Boolean(errors.inspectionTypeId)"
           :aria-describedby="errors.inspectionTypeId ? 'inspection-type-error' : undefined"
@@ -107,6 +124,8 @@ async function onCreate() {
             {{ type.name }}
           </option>
         </select>
+        <p v-if="typesError" class="field-error" role="alert">{{ typesError }}</p>
+        <p v-else-if="!typesLoading && inspectionTypes.length === 0" class="field-error">Виды осмотра отсутствуют.</p>
         <p v-if="errors.inspectionTypeId" id="inspection-type-error" class="field-error" role="alert">
           {{ errors.inspectionTypeId }}
         </p>
@@ -135,7 +154,7 @@ async function onCreate() {
         {{ submitError }}
       </p>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">
+      <button class="primary-button" type="submit" :disabled="isSubmitting || typesLoading || inspectionTypes.length === 0">
         {{ isSubmitting ? 'Создаём…' : 'Создать' }}
       </button>
     </form>

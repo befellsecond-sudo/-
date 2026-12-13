@@ -22,11 +22,15 @@ const statusLabels = {
           <th scope="col">Вид осмотра</th>
           <th scope="col">Эксперт</th>
           <th scope="col">Статус</th>
+          <th v-if="$slots.actions" scope="col">Действия</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="item in items" :key="item.id">
-          <th scope="row" class="ticket-number">{{ item.number }}</th>
+          <th scope="row" class="ticket-number">
+            {{ item.number }}
+            <span class="inspection-code">ID {{ item.id }}</span>
+          </th>
           <td>{{ item.title }}</td>
           <td>{{ item.description }}</td>
           <td>
@@ -39,6 +43,7 @@ const statusLabels = {
               {{ statusLabels[item.status] }}
             </span>
           </td>
+          <td v-if="$slots.actions"><slot name="actions" :item="item" /></td>
         </tr>
       </tbody>
     </table>

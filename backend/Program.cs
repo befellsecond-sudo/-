@@ -45,6 +45,11 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddCors(options => options.AddPolicy("LocalFrontend", policy =>
+    policy.WithOrigins("http://localhost:5173")
+        .WithMethods("GET", "POST", "PATCH")
+        .WithHeaders("Content-Type")
+        .AllowCredentials()));
 
 var app = builder.Build();
 
@@ -56,6 +61,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseMiddleware<ApiExceptionMiddleware>();
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors("LocalFrontend");
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 

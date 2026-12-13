@@ -1,12 +1,17 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { getSession, login, logout } from '../api/auth.js'
+import { useRoute, useRouter } from 'vue-router'
+import { login, logout } from '../api/auth.js'
+import { useMock } from '../api/request.js'
+import { currentUser, ensureSession, setSession } from '../session.js'
+
+const route = useRoute()
+const router = useRouter()
 
 const loginName = ref('')
 const password = ref('')
-const session = ref(null)
 const busy = ref(true)
-const errorMessage = ref('')
+const errorMessage = ref(route.query.expired === '1' ? 'Сессия истекла. Войдите снова.' : '')
 
 const roleLabels = {
   Receiver: 'Принимающий',
@@ -15,7 +20,7 @@ const roleLabels = {
 
 onMounted(async () => {
   try {
-    session.value = await getSession()
+    await ensureSession()
   } catch (error) {
     errorMessage.value = error.message
   } finally {
@@ -28,10 +33,13 @@ async function submitLogin() {
   busy.value = true
   errorMessage.value = ''
   try {
-    session.value = await login({ login: loginName.value, password: password.value })
-    if (!session.value) errorMessage.value = 'Неверный логин или пароль.'
+    const user = await login({ login: loginName.value, password: password.value })
+    setSession(user)
+    if (!useMock) {
+      await router.replace(user.role === 'Receiver' && route.query.next === 'new' ? '/new' : '/')
+    }
   } catch (error) {
-    errorMessage.value = error.message
+    errorMessage.value = error.status === 401 ? 'Неверный логин или пароль.' : error.message
   } finally {
     password.value = ''
     busy.value = false
@@ -44,7 +52,7 @@ async function submitLogout() {
   errorMessage.value = ''
   try {
     await logout()
-    session.value = null
+    setSession(null)
   } catch (error) {
     errorMessage.value = error.message
   } finally {
@@ -61,8 +69,8 @@ async function submitLogout() {
 
     <p v-if="errorMessage" class="field-error" role="alert">{{ errorMessage }}</p>
 
-    <div v-if="session" class="form-panel form-panel--login">
-      <p role="status">Вы вошли как <strong>{{ session.login }}</strong>. {{ roleLabels[session.role] }}.</p>
+    <div v-if="currentUser" class="form-panel form-panel--login">
+      <p role="status">Вы вошли как <strong>{{ currentUser.login }}</strong>. {{ roleLabels[currentUser.role] }}.</p>
       <button class="primary-button" type="button" :disabled="busy" @click="submitLogout">
         Выйти
       </button>

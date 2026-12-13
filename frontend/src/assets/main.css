@@ -262,3 +262,18 @@ tbody tr + tr {
   opacity: 0.65;
   cursor: wait;
 }
+
+.ticket-action {
+  display: grid;
+  gap: 8px;
+  min-width: 154px;
+}
+
+.ticket-action select {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #8ca2a9;
+  border-radius: 6px;
+  color: inherit;
+  background: #fff;
+}

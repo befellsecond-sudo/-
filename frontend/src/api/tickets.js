@@ -1,51 +1,20 @@
+import { inspectionTypes } from '../inspectionTypes.js'
 import { createMockTicket, getMockTickets } from './mockTickets.js'
+import { httpError, requestJson, useMock } from './request.js'
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '')
-
-function httpError(status) {
-  let message = `Запрос завершился ошибкой (${status}).`
-  if (status === 400) message = 'Проверьте поля заявки.'
-  if (status >= 500) message = 'Сервер не смог обработать запрос.'
-
-  const error = new Error(message)
-  error.status = status
-  return error
+export async function getTickets() {
+  return useMock ? (await getMockTickets()).data : requestJson('tickets')
 }
 
-async function requestTickets(method, body) {
-  let response
+export async function createTicket(body) {
+  if (!useMock) return requestJson('tickets', 'POST', body)
 
-  if (USE_MOCK) {
-    response = method === 'POST' ? await createMockTicket(body) : await getMockTickets()
-  } else {
-    const options = { method }
-    if (method === 'POST') {
-      options.headers = { 'Content-Type': 'application/json' }
-      options.body = JSON.stringify(body)
-    }
-
-    try {
-      response = await fetch(`${baseUrl}/api/tickets`, options)
-    } catch {
-      throw new Error('Нет связи с сервером.')
-    }
-  }
-
+  const response = await createMockTicket(body)
   if (!response.ok) throw httpError(response.status)
-  if (USE_MOCK) return response.data
-
-  try {
-    return await response.json()
-  } catch {
-    throw new Error('Сервер вернул некорректный ответ.')
-  }
+  return response.data
 }
 
-export function getTickets() {
-  return requestTickets('GET')
-}
-
-export function createTicket(body) {
-  return requestTickets('POST', body)
-}
+export const getInspectionTypes = () => useMock ? Promise.resolve(inspectionTypes) : requestJson('inspection-types')
+export const getExperts = () => requestJson('experts')
+export const assignExpert = (id, assigneeUserId) => requestJson('tickets/' + id + '/assignee', 'PATCH', { assigneeUserId })
+export const startInspection = (id) => requestJson('tickets/' + id + '/status', 'PATCH', { status: 'InProgress' })

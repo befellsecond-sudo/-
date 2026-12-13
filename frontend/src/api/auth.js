@@ -1,22 +1,20 @@
-async function authRequest(path, options) {
-  let response
-  try {
-    response = await fetch('/api/auth/' + path, options)
-  } catch {
-    throw new Error('Нет связи с сервером.')
-  }
+import { requestJson } from './request.js'
 
-  if (response.status === 401 || response.status === 204) return null
-  if (!response.ok) throw new Error('Не удалось выполнить запрос входа.')
-  return response.json()
+export async function getSession() {
+  try {
+    return await requestJson('auth/me')
+  } catch (error) {
+    if (error.status === 401) return null
+    throw error
+  }
 }
 
-export const getSession = () => authRequest('me')
+export const login = (credentials) => requestJson('auth/login', 'POST', credentials)
 
-export const login = (credentials) => authRequest('login', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(credentials),
-})
-
-export const logout = () => authRequest('logout', { method: 'POST' })
+export async function logout() {
+  try {
+    await requestJson('auth/logout', 'POST')
+  } catch (error) {
+    if (error.status !== 401) throw error
+  }
+}
