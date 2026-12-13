@@ -100,3 +100,22 @@ dotnet run
 Импортируйте [коллекцию Postman](docs/api-collection/tickets.postman_collection.json) и выполните запросы по порядку. Первый запрос сохранит идентификатор заявки для последующих запросов. Для проверки пустого списка перезапустите сервер и вызовите `GET /api/tickets` перед созданием заявки. Vue на этом этапе работает с mock.
 
 [Отчёт о проверке запросов ЛР8](docs/reports/lab-08.md).
+
+## Схема PostgreSQL — ЛР9
+
+Нужны запущенный PostgreSQL и команды `createdb` и `psql`. Из корня репозитория выполните:
+
+```bash
+createdb --template=template0 --encoding=UTF8 inspection_lab09
+psql -v ON_ERROR_STOP=1 -d inspection_lab09 -f db/schema.sql
+psql -v ON_ERROR_STOP=1 -d inspection_lab09 -f db/seed.sql
+psql -v ON_ERROR_STOP=1 -d inspection_lab09 -f db/queries.sql
+```
+
+Команды используют параметры подключения PostgreSQL из локального окружения. При необходимости укажите свои хост, порт и пользователя флагами `-h`, `-p`, `-U` и введите пароль по запросу. SQL-файлы сохранены в UTF-8. Если клиент использует другую кодировку, установите `PGCLIENTENCODING=UTF8`. На Windows команды находятся в папке `bin` PostgreSQL.
+
+`schema.sql` и `seed.sql` рассчитаны на пустую учебную базу. Для повторной проверки создайте другую пустую базу и подставьте её имя во все четыре команды. Для проверки сохранности данных перезапустите свой учебный экземпляр PostgreSQL и повторите только `queries.sql`.
+
+На ЛР9 PostgreSQL проверяется отдельно через SQL. API ЛР8 продолжает хранить заявки в памяти.
+
+[Результаты ЛР9](docs/reports/lab-09.md).
