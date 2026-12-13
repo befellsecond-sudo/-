@@ -241,3 +241,24 @@ tbody tr + tr {
 .field [aria-invalid="true"] {
   border-color: #a4252e;
 }
+
+.list-message {
+  margin: 0;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.list-message--error {
+  color: #a4252e;
+}
+
+.submit-error {
+  margin-bottom: 16px;
+}
+
+.primary-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

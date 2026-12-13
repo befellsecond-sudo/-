@@ -1,7 +1,9 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { addItem, inspectionTypes } from '../ticketsStore.js'
+import { createTicket } from '../api/tickets.js'
+import { inspectionTypes } from '../inspectionTypes.js'
+import { items } from '../ticketsStore.js'
 
 const router = useRouter()
 const titleField = ref(null)
@@ -9,12 +11,20 @@ const emptyForm = () => ({ title: '', inspectionTypeId: '', description: '' })
 
 const form = ref(emptyForm())
 const errors = ref({})
+const submitError = ref('')
 const isSubmitting = ref(false)
+let active = true
 
 onMounted(() => titleField.value?.focus())
 
+onUnmounted(() => {
+  active = false
+})
+
 async function onCreate() {
   if (isSubmitting.value) return
+
+  submitError.value = ''
 
   const { inspectionTypeId, description } = form.value
   const title = form.value.title.trim()
@@ -41,9 +51,12 @@ async function onCreate() {
 
   isSubmitting.value = true
   try {
-    addItem({ title, inspectionTypeId, description })
+    const ticket = await createTicket({ title, inspectionTypeId, description })
+    items.value = [...items.value.filter((item) => item.id !== ticket.id), ticket]
     form.value = emptyForm()
-    await router.push('/')
+    if (active) await router.push('/')
+  } catch (error) {
+    submitError.value = error.message
   } finally {
     isSubmitting.value = false
   }
@@ -55,7 +68,6 @@ async function onCreate() {
     <div class="page-heading">
       <div>
         <h1 id="new-heading">Новая заявка</h1>
-        <p>Новые заявки остаются в списке до обновления страницы.</p>
       </div>
     </div>
 
@@ -119,7 +131,13 @@ async function onCreate() {
         </p>
       </div>
 
-      <button class="primary-button" type="submit" :disabled="isSubmitting">Создать</button>
+      <p v-if="submitError" class="field-error submit-error" role="alert">
+        {{ submitError }}
+      </p>
+
+      <button class="primary-button" type="submit" :disabled="isSubmitting">
+        {{ isSubmitting ? 'Создаём…' : 'Создать' }}
+      </button>
     </form>
   </section>
 </template>

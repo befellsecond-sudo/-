@@ -1,0 +1,42 @@
+{
+  "port": 5174,
+  "scenarios": [
+    "mock loading → data, 400 on a short title, 201 and a single record after double submit, no HTTP",
+    "mock loading → empty",
+    "mock force500: status 500, form preserved, no insertion",
+    "HTTP fetch: 400 and 500 shown separately; 201 displayed with the returned number",
+    "fetch without the local server: distinct message for list and create, form preserved"
+  ],
+  "records": [
+    {
+      "method": "POST",
+      "url": "http://localhost:5000/api/tickets",
+      "status": 400
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5000/api/tickets",
+      "status": 500
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5000/api/tickets",
+      "status": 201
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5000/api/tickets",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "url": "http://localhost:5000/api/tickets",
+      "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5000/api/tickets",
+      "error": "net::ERR_CONNECTION_REFUSED"
+    }
+  ]
+}
