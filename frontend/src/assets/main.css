@@ -1,0 +1,230 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #152633;
+  background: #f3f6f7;
+  font-synthesis: none;
+  line-height: 1.5;
+  --border: #cdd9dc;
+  --muted: #4a606b;
+  --accent: #006963;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid #087c72;
+  outline-offset: 3px;
+}
+
+.page-width {
+  width: min(1120px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.site-header {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+
+.header-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  min-height: 76px;
+  padding-block: 12px;
+}
+
+.site-name {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.site-name span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.screen-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.screen-navigation button {
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #28444b;
+  background: transparent;
+}
+
+.screen-navigation button:hover,
+.screen-navigation button[aria-pressed="true"] {
+  border-color: #b7d9d3;
+  color: #07534e;
+  background: #e6f4f1;
+}
+
+main {
+  padding-block: clamp(32px, 6vw, 64px);
+}
+
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.6vw, 2.45rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+
+.page-heading p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.primary-button {
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: #fff;
+  background: var(--accent);
+  font-weight: 650;
+}
+
+.primary-button:hover {
+  background: #00524d;
+}
+
+.table-panel,
+.form-panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.table-panel {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 16px;
+  vertical-align: top;
+}
+
+thead {
+  color: #36545b;
+  background: #eaf0f1;
+  font-size: 0.875rem;
+}
+
+tbody tr + tr {
+  border-top: 1px solid var(--border);
+}
+
+.ticket-number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspection-code {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: #edf2f2;
+  color: #344c53;
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status--New {
+  color: #244b75;
+  background: #e9f1fb;
+}
+
+.status--InProgress {
+  color: #245643;
+  background: #e3f3e8;
+}
+
+.form-panel {
+  width: min(100%, 620px);
+  padding: clamp(18px, 4vw, 32px);
+}
+
+.form-panel--login {
+  max-width: 440px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.field label {
+  font-weight: 650;
+}
+
+.field small {
+  color: var(--muted);
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #8ca2a9;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}

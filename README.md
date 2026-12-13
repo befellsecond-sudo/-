@@ -21,3 +21,19 @@
 - [Модель данных и ER-диаграмма](docs/data-model.md)
 - [Контракт API](docs/api-contract.md)
 - [Матрица требований и критериев](docs/requirements-matrix.md)
+
+## Запуск клиента — ЛР3
+
+Нужны Node.js 24 LTS (также подходит Node.js 22.12+) и npm.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Откройте адрес Vite [http://localhost:5173](http://localhost:5173). В шапке доступны список заявок, форма создания и форма входа. На этом этапе список заполнен учебными данными, а формы служат для демонстрации интерфейса.
+
+Для проверки сборки в каталоге `frontend` выполните `npm run build`.
+
+[Проверки и снимки экранов ЛР3](docs/reports/lab-03.md).
