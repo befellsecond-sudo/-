@@ -9,12 +9,13 @@ namespace InspectionBooking.Controllers;
 public sealed class TicketsController(TicketService tickets) : ControllerBase
 {
     [HttpGet]
-    public IReadOnlyList<TicketResponse> GetTickets() => tickets.GetTickets();
+    public Task<IReadOnlyList<TicketResponse>> GetTickets(CancellationToken cancellationToken) =>
+        tickets.GetTicketsAsync(cancellationToken);
 
     [HttpGet("{id:int}")]
-    public ActionResult<TicketResponse> GetTicket(int id)
+    public async Task<ActionResult<TicketResponse>> GetTicket(int id, CancellationToken cancellationToken)
     {
-        var ticket = tickets.GetTicket(id);
+        var ticket = await tickets.GetTicketAsync(id, cancellationToken);
         if (ticket is null)
         {
             return NotFound();
@@ -24,9 +25,10 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     }
 
     [HttpPost]
-    public ActionResult<TicketResponse> CreateTicket(CreateTicketRequest request)
+    public async Task<ActionResult<TicketResponse>> CreateTicket(
+        CreateTicketRequest request, CancellationToken cancellationToken)
     {
-        var result = tickets.Create(request);
+        var result = await tickets.CreateAsync(request, cancellationToken);
         if (result.Ticket is { } ticket)
         {
             return CreatedAtAction(nameof(GetTicket), new { id = ticket.Id }, ticket);
@@ -36,12 +38,14 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     }
 
     [HttpPatch("{id:int}/assignee")]
-    public ActionResult<TicketResponse> AssignTicket(int id, AssignTicketRequest request) =>
-        ToUpdateResponse(tickets.Assign(id, request.AssigneeUserId));
+    public async Task<ActionResult<TicketResponse>> AssignTicket(
+        int id, AssignTicketRequest request, CancellationToken cancellationToken) =>
+        ToUpdateResponse(await tickets.AssignAsync(id, request.AssigneeUserId, cancellationToken));
 
     [HttpPatch("{id:int}/status")]
-    public ActionResult<TicketResponse> ChangeTicketStatus(int id, ChangeTicketStatusRequest request) =>
-        ToUpdateResponse(tickets.ChangeStatus(id, request.Status));
+    public async Task<ActionResult<TicketResponse>> ChangeTicketStatus(
+        int id, ChangeTicketStatusRequest request, CancellationToken cancellationToken) =>
+        ToUpdateResponse(await tickets.ChangeStatusAsync(id, request.Status, cancellationToken));
 
     private ActionResult<TicketResponse> ToUpdateResponse(TicketChangeResult result)
     {

@@ -1,0 +1,77 @@
+using InspectionBooking.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+
+namespace InspectionBooking.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<InspectionType> InspectionTypes => Set<InspectionType>();
+    public DbSet<User> Users => Set<User>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Conventions.Remove(typeof(ForeignKeyIndexConvention));
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var inspectionTypes = modelBuilder.Entity<InspectionType>();
+        inspectionTypes.ToTable("inspection_types", table =>
+        {
+            table.HasCheckConstraint("inspection_types_id_check", "id > 0");
+            table.HasCheckConstraint("inspection_types_name_check", "btrim(name) <> ''");
+        });
+        inspectionTypes.HasKey(type => type.Id).HasName("inspection_types_pkey");
+        inspectionTypes.Property(type => type.Id).HasColumnName("id").ValueGeneratedNever();
+        inspectionTypes.Property(type => type.Name).HasColumnName("name").IsRequired();
+
+        var users = modelBuilder.Entity<User>();
+        users.ToTable("users", table =>
+        {
+            table.HasCheckConstraint("users_id_check", "id > 0");
+            table.HasCheckConstraint("users_login_check", "btrim(login) <> ''");
+            table.HasCheckConstraint("users_role_check", "role IN ('Receiver', 'Expert')");
+        });
+        users.HasKey(user => user.Id).HasName("users_pkey");
+        users.HasAlternateKey(user => user.Login).HasName("users_login_key");
+        users.Property(user => user.Id).HasColumnName("id").ValueGeneratedNever();
+        users.Property(user => user.Login).HasColumnName("login").IsRequired();
+        users.Property(user => user.Role).HasColumnName("role").IsRequired();
+
+        var tickets = modelBuilder.Entity<Ticket>();
+        tickets.ToTable("tickets", table =>
+        {
+            table.HasCheckConstraint("tickets_number_check", "btrim(number) <> ''");
+            table.HasCheckConstraint("tickets_title_check", "char_length(btrim(title)) >= 5");
+            table.HasCheckConstraint("tickets_description_check", "char_length(description) >= 10");
+            table.HasCheckConstraint("tickets_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
+            table.HasCheckConstraint("tickets_in_progress_assignee_check", "status <> 'InProgress' OR assignee_user_id IS NOT NULL");
+        });
+        tickets.HasKey(ticket => ticket.Id).HasName("tickets_pkey");
+        tickets.HasAlternateKey(ticket => ticket.Number).HasName("tickets_number_key");
+        tickets.HasIndex(ticket => ticket.Status).HasDatabaseName("tickets_status_idx");
+        tickets.HasIndex(ticket => ticket.InspectionTypeId).HasDatabaseName("tickets_inspection_type_id_idx");
+
+        tickets.Property(ticket => ticket.Id).HasColumnName("id").UseIdentityByDefaultColumn();
+        tickets.Property(ticket => ticket.Number).HasColumnName("number").IsRequired();
+        tickets.Property(ticket => ticket.Title).HasColumnName("title").HasMaxLength(80).IsRequired();
+        tickets.Property(ticket => ticket.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
+        tickets.Property(ticket => ticket.Status).HasColumnName("status").HasDefaultValue(TicketStatus.New).IsConcurrencyToken();
+        tickets.Property(ticket => ticket.InspectionTypeId).HasColumnName("inspection_type_id");
+        tickets.Property(ticket => ticket.CreatedByUserId).HasColumnName("created_by_user_id");
+        tickets.Property(ticket => ticket.AssigneeUserId).HasColumnName("assignee_user_id").IsConcurrencyToken();
+        tickets.Property(ticket => ticket.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+        tickets.HasOne(ticket => ticket.InspectionType).WithMany()
+            .HasForeignKey(ticket => ticket.InspectionTypeId).OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("tickets_inspection_type_id_fkey");
+        tickets.HasOne<User>().WithMany()
+            .HasForeignKey(ticket => ticket.CreatedByUserId).OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("tickets_created_by_user_id_fkey");
+        tickets.HasOne(ticket => ticket.Assignee).WithMany()
+            .HasForeignKey(ticket => ticket.AssigneeUserId).OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("tickets_assignee_user_id_fkey");
+    }
+}

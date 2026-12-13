@@ -1,45 +1,30 @@
+using InspectionBooking.Data;
 using InspectionBooking.Dtos;
 using InspectionBooking.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace InspectionBooking.Services;
 
-public sealed class TicketService
+public sealed class TicketService(AppDbContext db)
 {
     private const int DemoReceiverId = 3;
 
-    private static readonly IReadOnlyDictionary<int, string> InspectionTypes = new Dictionary<int, string>
+    public async Task<IReadOnlyList<TicketResponse>> GetTicketsAsync(CancellationToken cancellationToken)
     {
-        [2] = "Осмотр легкового автомобиля",
-        [3] = "Осмотр лёгкого грузового автомобиля"
-    };
-
-    private static readonly IReadOnlyDictionary<int, string> Experts = new Dictionary<int, string>
-    {
-        [5] = "expert.demo",
-        [6] = "expert.second"
-    };
-
-    private readonly object sync = new();
-    private readonly Dictionary<int, Ticket> tickets = new();
-    private int nextId = 1;
-
-    public IReadOnlyList<TicketResponse> GetTickets()
-    {
-        lock (sync)
-        {
-            return tickets.Values.OrderBy(ticket => ticket.Id).Select(ToResponse).ToArray();
-        }
+        var tickets = await WithLookups().AsNoTracking().OrderBy(ticket => ticket.Id)
+            .ToListAsync(cancellationToken);
+        return tickets.Select(ToResponse).ToArray();
     }
 
-    public TicketResponse? GetTicket(int id)
+    public async Task<TicketResponse?> GetTicketAsync(int id, CancellationToken cancellationToken)
     {
-        lock (sync)
-        {
-            return tickets.TryGetValue(id, out var ticket) ? ToResponse(ticket) : null;
-        }
+        var ticket = await WithLookups().AsNoTracking()
+            .SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+        return ticket is null ? null : ToResponse(ticket);
     }
 
-    public TicketChangeResult Create(CreateTicketRequest request)
+    public async Task<TicketChangeResult> CreateAsync(
+        CreateTicketRequest request, CancellationToken cancellationToken)
     {
         var title = request.Title?.Trim();
         if (title is null || title.Length is < 5 or > 80)
@@ -55,92 +40,115 @@ public sealed class TicketService
                 "Введите описание длиной от 10 до 500 символов.");
         }
 
-        if (!InspectionTypes.ContainsKey(request.InspectionTypeId))
+        var inspectionType = await db.InspectionTypes
+            .SingleOrDefaultAsync(type => type.Id == request.InspectionTypeId, cancellationToken);
+        if (inspectionType is null)
         {
             return TicketChangeResult.Failure(TicketErrorKind.InvalidData,
                 "Выберите существующий вид осмотра.");
         }
 
-        lock (sync)
+        // Номер и ID используют одну последовательность PostgreSQL, в том числе при параллельных POST.
+        var id = await db.Database
+            .SqlQueryRaw<int>("SELECT nextval(pg_get_serial_sequence('tickets', 'id'))::integer AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        var ticket = new Ticket
         {
-            var id = nextId++;
-            var ticket = new Ticket(id, FormattableString.Invariant($"TO-{id:D6}"), title,
-                request.InspectionTypeId, description, TicketStatus.New, DemoReceiverId, null,
-                DateTimeOffset.UtcNow);
-            tickets.Add(id, ticket);
-            return TicketChangeResult.Success(ToResponse(ticket));
-        }
+            Id = id,
+            Number = FormattableString.Invariant($"TO-{id:D6}"),
+            Title = title,
+            Description = description,
+            InspectionTypeId = inspectionType.Id,
+            InspectionType = inspectionType,
+            CreatedByUserId = DemoReceiverId
+        };
+        db.Tickets.Add(ticket);
+        await db.SaveChangesAsync(cancellationToken);
+        return TicketChangeResult.Success(ToResponse(ticket));
     }
 
-    public TicketChangeResult Assign(int id, int assigneeUserId)
+    public async Task<TicketChangeResult> AssignAsync(int id, int assigneeUserId, CancellationToken cancellationToken)
     {
-        if (!Experts.ContainsKey(assigneeUserId))
+        var expert = await db.Users
+            .SingleOrDefaultAsync(user => user.Id == assigneeUserId && user.Role == "Expert", cancellationToken);
+        if (expert is null)
         {
             return TicketChangeResult.Failure(TicketErrorKind.InvalidData,
                 "Укажите идентификатор существующего эксперта.");
         }
 
-        lock (sync)
+        var ticket = await WithLookups().SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+        if (ticket is null)
         {
-            if (!tickets.TryGetValue(id, out var ticket))
-            {
-                return TicketChangeResult.Failure(TicketErrorKind.NotFound, "Заявка не найдена.");
-            }
-
-            if (ticket.Status != TicketStatus.New || ticket.AssigneeUserId is not null)
-            {
-                return TicketChangeResult.Failure(TicketErrorKind.Conflict,
-                    "Эксперта можно назначить только на новую заявку без исполнителя.");
-            }
-
-            var assigned = ticket with { AssigneeUserId = assigneeUserId };
-            tickets[id] = assigned;
-            return TicketChangeResult.Success(ToResponse(assigned));
+            return TicketChangeResult.Failure(TicketErrorKind.NotFound, "Заявка не найдена.");
         }
+
+        if (ticket.Status != TicketStatus.New || ticket.AssigneeUserId is not null)
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.Conflict,
+                "Эксперта можно назначить только на новую заявку без исполнителя.");
+        }
+
+        ticket.Assignee = expert;
+        return await SaveChangeAsync(ticket, cancellationToken);
     }
 
-    public TicketChangeResult ChangeStatus(int id, string? status)
+    public async Task<TicketChangeResult> ChangeStatusAsync(int id, string? status, CancellationToken cancellationToken)
     {
         if (!TicketStatus.IsKnown(status))
         {
             return TicketChangeResult.Failure(TicketErrorKind.InvalidData, "Неизвестный статус заявки.");
         }
 
-        lock (sync)
+        var ticket = await WithLookups().SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
+        if (ticket is null)
         {
-            if (!tickets.TryGetValue(id, out var ticket))
-            {
-                return TicketChangeResult.Failure(TicketErrorKind.NotFound, "Заявка не найдена.");
-            }
+            return TicketChangeResult.Failure(TicketErrorKind.NotFound, "Заявка не найдена.");
+        }
 
-            if (status != TicketStatus.InProgress || ticket.Status != TicketStatus.New)
-            {
-                return TicketChangeResult.Failure(TicketErrorKind.Conflict,
-                    "Доступен только переход из New в InProgress.");
-            }
+        if (status != TicketStatus.InProgress || ticket.Status != TicketStatus.New)
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.Conflict,
+                "Доступен только переход из New в InProgress.");
+        }
 
-            if (ticket.AssigneeUserId is null)
-            {
-                return TicketChangeResult.Failure(TicketErrorKind.Conflict,
-                    "Сначала назначьте эксперта.");
-            }
+        if (ticket.AssigneeUserId is null)
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.Conflict, "Сначала назначьте эксперта.");
+        }
 
-            var started = ticket with { Status = TicketStatus.InProgress };
-            tickets[id] = started;
-            return TicketChangeResult.Success(ToResponse(started));
+        ticket.Status = TicketStatus.InProgress;
+        return await SaveChangeAsync(ticket, cancellationToken);
+    }
+
+    private async Task<TicketChangeResult> SaveChangeAsync(Ticket ticket, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return TicketChangeResult.Success(ToResponse(ticket));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.Conflict,
+                "Заявка уже изменилась. Обновите список перед повторной попыткой.");
         }
     }
+
+    private IQueryable<Ticket> WithLookups() => db.Tickets
+        .Include(ticket => ticket.InspectionType)
+        .Include(ticket => ticket.Assignee);
 
     private static TicketResponse ToResponse(Ticket ticket) => new(
         ticket.Id,
         ticket.Number,
         ticket.Title,
         ticket.InspectionTypeId,
-        InspectionTypes[ticket.InspectionTypeId],
+        ticket.InspectionType.Name,
         ticket.Description,
         ticket.Status,
         ticket.CreatedByUserId,
         ticket.AssigneeUserId,
-        ticket.AssigneeUserId is int expertId ? Experts[expertId] : null,
+        ticket.Assignee?.Login,
         ticket.CreatedAt);
 }
