@@ -231,3 +231,13 @@ tbody tr + tr {
 .field textarea {
   resize: vertical;
 }
+
+.field-error {
+  margin: 0;
+  color: #a4252e;
+  font-size: 0.875rem;
+}
+
+.field [aria-invalid="true"] {
+  border-color: #a4252e;
+}
