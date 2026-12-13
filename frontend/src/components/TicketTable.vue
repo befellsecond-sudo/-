@@ -18,6 +18,7 @@ const statusLabels = {
         <tr>
           <th scope="col">Номер</th>
           <th scope="col">Заголовок</th>
+          <th scope="col">Описание</th>
           <th scope="col">Вид осмотра</th>
           <th scope="col">Эксперт</th>
           <th scope="col">Статус</th>
@@ -27,6 +28,7 @@ const statusLabels = {
         <tr v-for="item in items" :key="item.id">
           <th scope="row" class="ticket-number">{{ item.number }}</th>
           <td>{{ item.title }}</td>
+          <td>{{ item.description }}</td>
           <td>
             {{ item.inspectionTypeName }}
             <span class="inspection-code">Код вида {{ item.inspectionTypeId }}</span>

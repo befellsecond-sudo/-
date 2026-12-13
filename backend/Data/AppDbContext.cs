@@ -39,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         users.Property(user => user.Id).HasColumnName("id").ValueGeneratedNever();
         users.Property(user => user.Login).HasColumnName("login").IsRequired();
         users.Property(user => user.Role).HasColumnName("role").IsRequired();
+        users.Property(user => user.PasswordHash).HasColumnName("password_hash");
 
         var tickets = modelBuilder.Entity<Ticket>();
         tickets.ToTable("tickets", table =>

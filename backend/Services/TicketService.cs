@@ -1,3 +1,4 @@
+using InspectionBooking.Auth;
 using InspectionBooking.Data;
 using InspectionBooking.Dtos;
 using InspectionBooking.Models;
@@ -7,12 +8,16 @@ namespace InspectionBooking.Services;
 
 public sealed class TicketService(AppDbContext db)
 {
-    private const int DemoReceiverId = 3;
-
-    public async Task<IReadOnlyList<TicketResponse>> GetTicketsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TicketResponse>> GetTicketsAsync(
+        int? assigneeId, CancellationToken cancellationToken)
     {
-        var tickets = await WithLookups().AsNoTracking().OrderBy(ticket => ticket.Id)
-            .ToListAsync(cancellationToken);
+        var query = WithLookups().AsNoTracking();
+        if (assigneeId is int expertId)
+        {
+            query = query.Where(ticket => ticket.AssigneeUserId == expertId);
+        }
+
+        var tickets = await query.OrderBy(ticket => ticket.Id).ToListAsync(cancellationToken);
         return tickets.Select(ToResponse).ToArray();
     }
 
@@ -24,7 +29,7 @@ public sealed class TicketService(AppDbContext db)
     }
 
     public async Task<TicketChangeResult> CreateAsync(
-        CreateTicketRequest request, CancellationToken cancellationToken)
+        CreateTicketRequest request, int creatorId, CancellationToken cancellationToken)
     {
         var title = request.Title?.Trim();
         if (title is null || title.Length is < 5 or > 80)
@@ -60,7 +65,7 @@ public sealed class TicketService(AppDbContext db)
             Description = description,
             InspectionTypeId = inspectionType.Id,
             InspectionType = inspectionType,
-            CreatedByUserId = DemoReceiverId
+            CreatedByUserId = creatorId
         };
         db.Tickets.Add(ticket);
         await db.SaveChangesAsync(cancellationToken);
@@ -70,7 +75,7 @@ public sealed class TicketService(AppDbContext db)
     public async Task<TicketChangeResult> AssignAsync(int id, int assigneeUserId, CancellationToken cancellationToken)
     {
         var expert = await db.Users
-            .SingleOrDefaultAsync(user => user.Id == assigneeUserId && user.Role == "Expert", cancellationToken);
+            .SingleOrDefaultAsync(user => user.Id == assigneeUserId && user.Role == Roles.Expert, cancellationToken);
         if (expert is null)
         {
             return TicketChangeResult.Failure(TicketErrorKind.InvalidData,
@@ -93,28 +98,30 @@ public sealed class TicketService(AppDbContext db)
         return await SaveChangeAsync(ticket, cancellationToken);
     }
 
-    public async Task<TicketChangeResult> ChangeStatusAsync(int id, string? status, CancellationToken cancellationToken)
+    public async Task<TicketChangeResult> ChangeStatusAsync(
+        int id, string? status, int expertId, CancellationToken cancellationToken)
     {
-        if (!TicketStatus.IsKnown(status))
-        {
-            return TicketChangeResult.Failure(TicketErrorKind.InvalidData, "Неизвестный статус заявки.");
-        }
-
         var ticket = await WithLookups().SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
         if (ticket is null)
         {
             return TicketChangeResult.Failure(TicketErrorKind.NotFound, "Заявка не найдена.");
         }
 
+        if (ticket.AssigneeUserId != expertId)
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.Forbidden,
+                "Менять статус может только назначенный эксперт.");
+        }
+
+        if (!TicketStatus.IsKnown(status))
+        {
+            return TicketChangeResult.Failure(TicketErrorKind.InvalidData, "Неизвестный статус заявки.");
+        }
+
         if (status != TicketStatus.InProgress || ticket.Status != TicketStatus.New)
         {
             return TicketChangeResult.Failure(TicketErrorKind.Conflict,
                 "Доступен только переход из New в InProgress.");
-        }
-
-        if (ticket.AssigneeUserId is null)
-        {
-            return TicketChangeResult.Failure(TicketErrorKind.Conflict, "Сначала назначьте эксперта.");
         }
 
         ticket.Status = TicketStatus.InProgress;

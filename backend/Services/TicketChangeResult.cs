@@ -5,6 +5,7 @@ namespace InspectionBooking.Services;
 public enum TicketErrorKind
 {
     InvalidData,
+    Forbidden,
     NotFound,
     Conflict
 }
