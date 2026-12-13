@@ -232,3 +232,7 @@ VITE_USE_MOCK=false
 6. Сверьте ID и номер со строкой в SQL и ответами API. Перезапустите только API и обновите список. [Критерии приёмки](docs/acceptance-check.md).
 
 [Известные ограничения](docs/known-defects.md) · [Отчёт ЛР12 и контрольная точка 05](docs/reports/lab-12.md).
+
+## Предзащита — ЛР13
+
+[Чеклист и семиминутный план](docs/predefense-check.md) · [Пояснительная записка](docs/kursovaya-zapiska.md) · [Повторная приёмка](docs/acceptance-check.md#повторная-проверка--лр13) · [Отчёт и контрольная точка 06](docs/reports/lab-13.md).
