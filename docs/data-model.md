@@ -27,6 +27,7 @@ erDiagram
         int id PK
         string login UK
         string role
+        string password_hash "NULL до настройки входа"
     }
 
     TICKETS {
@@ -69,8 +70,9 @@ erDiagram
 | `users` | `id` | `integer`, PK. |
 | `users` | `login` | `text`, обязательный и уникальный логин. |
 | `users` | `role` | `text`, обязательный код роли: `Receiver` — принимающий, `Expert` — технический эксперт. |
+| `users` | `password_hash` | `text`, допускает `NULL` до настройки входа. Хэш создаёт ASP.NET Identity. |
 
-Гость определяется отсутствием аутентификации. Хранение хэша пароля добавляется на этапе ЛР11. Данные для аутентификации не входят в ответы API заявок.
+Гость определяется отсутствием аутентификации. Миграция ЛР11 [`AddPasswordHash`](../backend/Migrations/20261213092607_AddPasswordHash.cs) добавила `users.password_hash` с сохранением существующих учётных записей. Вход доступен после настройки хэша учётной записи. Хэш не входит в ответы API.
 
 ## Проверка 3НФ
 
