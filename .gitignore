@@ -1,0 +1,22 @@
+# Vue / Node.js
+node_modules/
+dist/
+npm-debug.log*
+
+# ASP.NET Core / IDE
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+
+# Локальная конфигурация
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Служебные файлы ОС
+.DS_Store
+Thumbs.db
