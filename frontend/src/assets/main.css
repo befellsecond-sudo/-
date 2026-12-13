@@ -71,16 +71,17 @@ button {
   gap: 6px;
 }
 
-.screen-navigation button {
+.screen-navigation a {
   padding: 8px 12px;
   border: 1px solid transparent;
   border-radius: 6px;
   color: #28444b;
   background: transparent;
+  text-decoration: none;
 }
 
-.screen-navigation button:hover,
-.screen-navigation button[aria-pressed="true"] {
+.screen-navigation a:hover,
+.screen-navigation a.router-link-exact-active {
   border-color: #b7d9d3;
   color: #07534e;
   background: #e6f4f1;
@@ -112,6 +113,8 @@ h1 {
 }
 
 .primary-button {
+  display: inline-block;
+  text-decoration: none;
   padding: 9px 16px;
   border: 1px solid var(--accent);
   border-radius: 6px;
